@@ -1,0 +1,37 @@
+name: ACEest Fitness CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-lint-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python Runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Code Quality & Linting
+        run: |
+          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics --exclude=legacy_versions
+
+      - name: Docker Image Assembly
+        run: |
+          docker build -t aceest-fitness:${{ github.sha }} .
+
+      - name: Execute Pytest inside Container
+        run: |
+          docker run --rm aceest-fitness:${{ github.sha }} pytest
