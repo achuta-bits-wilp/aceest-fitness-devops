@@ -19,7 +19,7 @@ RUN pip install --no-cache-dir -r requirements-dev.txt
 COPY tests/ tests/
 USER 10001:10001
 ENV COVERAGE_FILE=/tmp/results/.coverage
-CMD ["python", "-m", "pytest", "-q", "--junitxml=/tmp/results/test-results.xml", "--cov", "--cov-report=xml:/tmp/results/coverage.xml"]
+CMD ["python", "-m", "pytest", "-q", "-o", "cache_dir=/tmp/pytest-cache", "--junitxml=/tmp/results/test-results.xml", "--cov", "--cov-report=xml:/tmp/results/coverage.xml"]
 
 FROM base AS runtime
 ARG ACEEST_VERSION=development

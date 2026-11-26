@@ -74,6 +74,12 @@ def create_app(config=None):
         app.config.update(config)
     init_db(app.config["DATABASE"])
     app.register_blueprint(routes)
+
+    @app.after_request
+    def add_release_header(response):
+        response.headers["X-ACEest-Release"] = app.config["RELEASE"]
+        return response
+
     return app
 
 

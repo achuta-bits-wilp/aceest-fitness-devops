@@ -47,6 +47,7 @@ def test_health_readiness_and_release(client):
     res = client.get("/version")
     assert res.get_json() == {"version": "1.1.0", "revision": "test-revision"}
     assert res.headers["Cache-Control"] == "no-store"
+    assert client.get("/programs").headers["X-ACEest-Release"] == "1.1.0"
 
 
 def test_readiness_fails_when_database_is_missing(client, tmp_path):
