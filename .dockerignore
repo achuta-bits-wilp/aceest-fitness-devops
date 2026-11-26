@@ -1,0 +1,14 @@
+.git
+.venv
+venv
+__pycache__
+**/__pycache__
+.pytest_cache
+.env
+.local
+.scannerwork
+evidence
+*.db
+*.db-*
+*.xml
+.coverage

@@ -1,15 +1,12 @@
+import os
+import re
 import sqlite3
-from flask import Flask, jsonify, request, render_template_string
 
-DB_NAME = "aceest_fitness.db"
+from flask import Blueprint, Flask, current_app, jsonify, render_template_string, request
 
-app = Flask(__name__)
+from ACEest_Fitness import PROGRAM_FACTORS, SQLITE_INT_MAX, calculate_calories, connect_db
 
-PROGRAM_FACTORS = {
-    "Fat Loss (FL)": 22,
-    "Muscle Gain (MG)": 35,
-    "Beginner (BG)": 26
-}
+routes = Blueprint("fitness", __name__)
 
 HTML_TEMPLATE = """
 <!DOCTYPE html>
@@ -29,7 +26,7 @@ HTML_TEMPLATE = """
     <header>ACEest FUNCTIONAL FITNESS DASHBOARD</header>
     <div class="card">
         <h3>System Status: <span class="badge">ONLINE</span></h3>
-        <p>DevOps CI/CD Build Active</p>
+        <p>Release {{ release }}</p>
         <hr style="border: 0.5px solid #444;">
         <h4>Active Training Programs</h4>
         <ul>
@@ -42,8 +39,8 @@ HTML_TEMPLATE = """
 </html>
 """
 
-def init_db():
-    conn = sqlite3.connect(DB_NAME)
+def init_db(database):
+    conn = connect_db(database)
     cur = conn.cursor()
     cur.execute("""
         CREATE TABLE IF NOT EXISTS clients (
@@ -66,37 +63,91 @@ def init_db():
     conn.commit()
     conn.close()
 
-init_db()
+def create_app(config=None):
+    app = Flask(__name__)
+    app.config.from_mapping(
+        DATABASE=os.environ.get("ACEEST_DATABASE", "aceest_fitness.db"),
+        RELEASE=os.environ.get("ACEEST_VERSION", "development"),
+        REVISION=os.environ.get("ACEEST_REVISION", "local"),
+    )
+    if config:
+        app.config.update(config)
+    init_db(app.config["DATABASE"])
+    app.register_blueprint(routes)
+    return app
 
-@app.route("/", methods=["GET"])
+
+@routes.get("/")
 def home():
-    if request.headers.get("Accept") and "text/html" in request.headers.get("Accept"):
-        return render_template_string(HTML_TEMPLATE), 200
+    if "text/html" in request.headers.get("Accept", ""):
+        return render_template_string(HTML_TEMPLATE, release=current_app.config["RELEASE"]), 200
     return jsonify({
         "status": "online",
         "system": "ACEest Functional Fitness API",
-        "version": "1.0.0"
+        "version": current_app.config["RELEASE"],
     }), 200
 
-@app.route("/programs", methods=["GET"])
+@routes.get("/healthz")
+def health():
+    return jsonify(status="ok")
+
+
+@routes.get("/readyz")
+def ready():
+    try:
+        conn = connect_db(current_app.config["DATABASE"], read_only=True)
+        try:
+            conn.execute("SELECT id FROM clients LIMIT 1").fetchone()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return jsonify(status="unavailable"), 503
+    return jsonify(status="ready")
+
+
+@routes.get("/version")
+@routes.get("/shadow/version")
+def version():
+    demo_id = request.args.get("demo_id", "")
+    if request.path == "/shadow/version" and re.fullmatch(r"[a-f0-9]{32}", demo_id):
+        current_app.logger.warning(
+            "ACEest shadow demo_id=%s release=%s",
+            demo_id,
+            current_app.config["RELEASE"],
+        )
+    result = jsonify(
+        version=current_app.config["RELEASE"],
+        revision=current_app.config["REVISION"],
+    )
+    result.headers["Cache-Control"] = "no-store"
+    return result
+
+
+@routes.get("/programs")
 def get_programs():
     return jsonify(PROGRAM_FACTORS), 200
 
-@app.route("/clients", methods=["POST"])
+@routes.post("/clients")
 def add_client():
-    data = request.get_json() or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="A JSON object is required"), 400
     name = data.get("name")
     program = data.get("program")
     weight = data.get("weight", 0.0)
     age = data.get("age", 0)
 
-    if not name or not program:
+    if not isinstance(name, str) or not name.strip() or not isinstance(program, str) or not program.strip():
         return jsonify({"error": "Name and Program are required"}), 400
 
-    factor = PROGRAM_FACTORS.get(program, 25)
-    calories = int(weight * factor)
+    if type(age) is not int or not 0 <= age <= SQLITE_INT_MAX:
+        return jsonify(error="Age must be a non-negative integer within range"), 400
+    try:
+        calories = calculate_calories(weight, program)
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
 
-    conn = sqlite3.connect(DB_NAME)
+    conn = connect_db(current_app.config["DATABASE"])
     cur = conn.cursor()
     try:
         cur.execute("""
@@ -112,13 +163,16 @@ def add_client():
         "calories": calories
     }), 201
 
-@app.route("/clients/<name>", methods=["GET"])
+@routes.get("/clients/<name>")
 def get_client(name):
-    conn = sqlite3.connect(DB_NAME)
-    cur = conn.cursor()
-    cur.execute("SELECT name, age, weight, program, calories FROM clients WHERE name=?", (name,))
-    row = cur.fetchone()
-    conn.close()
+    conn = connect_db(current_app.config["DATABASE"], read_only=True)
+    try:
+        row = conn.execute(
+            "SELECT name, age, weight, program, calories FROM clients WHERE name=?",
+            (name,),
+        ).fetchone()
+    finally:
+        conn.close()
 
     if not row:
         return jsonify({"error": "Client not found"}), 404
@@ -132,4 +186,4 @@ def get_client(name):
     }), 200
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000)
+    create_app().run()

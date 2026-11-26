@@ -22,7 +22,7 @@ jobs:
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
 
       - name: Code Quality & Linting
         run: |
@@ -30,8 +30,9 @@ jobs:
 
       - name: Docker Image Assembly
         run: |
-          docker build -t aceest-fitness:${{ github.sha }} .
+          docker build --target test -t aceest-fitness-test:${{ github.sha }} .
+          docker build --target runtime -t aceest-fitness:${{ github.sha }} .
 
       - name: Execute Pytest inside Container
         run: |
-          docker run --rm aceest-fitness:${{ github.sha }} pytest
+          docker run --rm aceest-fitness-test:${{ github.sha }}

@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: aceest-rolling
+  namespace: aceest
+spec:
+  selector:
+    app.kubernetes.io/name: aceest
+    app.kubernetes.io/component: rolling
+  ports:
+    - port: 80
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aceest-stable
+  namespace: aceest
+spec:
+  selector:
+    app.kubernetes.io/name: aceest
+    app.kubernetes.io/component: stable
+  ports:
+    - port: 80
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aceest-candidate
+  namespace: aceest
+spec:
+  selector:
+    app.kubernetes.io/name: aceest
+    app.kubernetes.io/component: candidate
+  ports:
+    - port: 80
+      targetPort: http
