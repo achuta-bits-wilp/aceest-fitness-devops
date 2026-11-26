@@ -17,4 +17,3 @@ if [[ ! -f .local/sonar.env ]]; then
 fi
 docker compose --env-file .local/sonar.env -f lab/sonarqube.compose.yaml up -d
 echo 'SonarQube will be ready at http://127.0.0.1:9000 after startup.'
-echo 'Use http://127.0.0.1:8081/sonarqube-webhook/ once Jenkins is running on this host.'

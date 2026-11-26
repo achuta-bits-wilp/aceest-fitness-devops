@@ -50,7 +50,7 @@ PostgreSQL. After applying the Linux host requirements for SonarQube, run
 `bash lab/start-quality.sh`. It generates and stores the database password in
 the ignored `.local/` directory. Complete SonarQube's initial admin setup.
 For a local Jenkins LTS WAR install, run Jenkins on the same Linux host at
-`127.0.0.1:8081` so SonarQube can reach the webhook. For example, with the
+`127.0.0.1:8081` to keep its interface private. For example, with the
 official Jenkins LTS WAR and its supported Java version installed:
 
 ```bash
@@ -71,10 +71,9 @@ java -jar /path/to/jenkins.war --httpListenAddress=127.0.0.1 --httpPort=8081
    permissions. Add the SonarQube token as a secret-text credential.
 3. Under Manage Jenkins, configure a SonarQube server named
    `aceest-sonarqube` and a scanner installation named
-   `aceest-sonar-scanner`. In SonarQube create the `aceest-fitness` project
-   and configure its webhook to the reachable Jenkins URL ending in
-   `/sonarqube-webhook/`. SonarQube must be able to reach Jenkins at this
-   address, including from inside its container.
+   `aceest-sonar-scanner`. In SonarQube create the `aceest-fitness` project.
+   The scanner polls the SonarQube server until the quality gate finishes.
+   Jenkins stops before publishing when the scanner exits with a failure.
 4. Set up a Pipeline job with **Pipeline script from SCM**, the GitHub
    repository, the trusted assignment branch, and `Jenkinsfile`. Run it
    once to initialize polling. Push a new commit to show the automatic run.

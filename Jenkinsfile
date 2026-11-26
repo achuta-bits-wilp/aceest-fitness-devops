@@ -52,28 +52,21 @@ pipeline {
                 }
             }
         }
-        stage('SonarQube analysis') {
+        stage('SonarQube quality gate') {
             steps {
                 script {
                     def scanner = tool 'aceest-sonar-scanner'
+                    int gateExit
                     withEnv(["PATH+SONAR_SCANNER=${scanner}/bin"]) {
                         withSonarQubeEnv('aceest-sonarqube') {
-                            sh 'sonar-scanner -Dsonar.projectVersion="$RELEASE"'
+                            gateExit = sh(script: 'sonar-scanner -Dsonar.projectVersion="$RELEASE" -Dsonar.qualitygate.wait=true',
+                                          returnStatus: true)
                         }
                     }
-                }
-            }
-        }
-        stage('Enforce quality gate') {
-            steps {
-                timeout(time: 10, unit: 'MINUTES') {
-                    script {
-                        def gate = waitForQualityGate()
-                        writeFile file: 'evidence/quality-gate.txt',
-                                  text: "Commit: ${env.REVISION}\nStatus: ${gate.status}\n"
-                        if (gate.status != 'OK') {
-                            error("SonarQube quality gate: ${gate.status}")
-                        }
+                    writeFile file: 'evidence/quality-gate.txt',
+                              text: "Commit: ${env.REVISION}\nScanner exit: ${gateExit}\nStatus: ${gateExit == 0 ? 'PASSED' : 'NOT PASSED'}\n"
+                    if (gateExit != 0) {
+                        error('SonarQube did not report a passing quality gate. See the scanner log.')
                     }
                 }
             }
